@@ -462,6 +462,9 @@ talosctl-windows-arm64:
 
 talosctl: talosctl-$(OPERATING_SYSTEM)-$(ARCH)
 
+talosctl-packages:
+	@$(MAKE) local-talosctl-packages DEST=$(ARTIFACTS) PUSH=false
+
 sbom:
 	@$(MAKE) local-sbom DEST=$(ARTIFACTS)
 

@@ -208,6 +208,7 @@ spec:
           command: talosctl-all kernel sd-boot sd-stub initramfs installer-base imager talos talosctl-cni-bundle
           environment:
             PLATFORM: linux/amd64,linux/arm64
+        - name: talosctl-packages
         - name: release-notes
         - name: sbom
         - name: login-to-registry
@@ -242,9 +243,17 @@ spec:
               - talosctl-freebsd-amd64
               - talosctl-freebsd-arm64
               - talosctl-linux-amd64
+              - talosctl-linux-amd64.deb
+              - talosctl-linux-amd64.rpm
               - talosctl-linux-arm64
+              - talosctl-linux-arm64.deb
+              - talosctl-linux-arm64.rpm
               - talosctl-linux-armv7
+              - talosctl-linux-armv7.deb
+              - talosctl-linux-armv7.rpm
               - talosctl-linux-riscv64
+              - talosctl-linux-riscv64.deb
+              - talosctl-linux-riscv64.rpm
               - talosctl-windows-amd64.exe
               - talosctl-windows-arm64.exe
               - vmlinuz-amd64
@@ -524,6 +533,7 @@ spec:
             PLATFORM: linux/amd64,linux/arm64
             IMAGE_REGISTRY: registry.dev.siderolabs.io
             PUSH: true
+        - name: talosctl-packages
         - name: talosctl-cni-bundle
         - name: iso
           command: iso secureboot-iso

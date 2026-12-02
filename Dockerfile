@@ -692,6 +692,83 @@ LABEL "alpha.talos.dev/version"="${VERSION}"
 LABEL org.opencontainers.image.source=https://github.com/siderolabs/talos
 ENTRYPOINT ["/talosctl"]
 
+# The talosctl-packages target builds deb and rpm packages
+FROM base AS talosctl-completions-build
+WORKDIR /src/cmd/talosctl
+ARG GO_BUILDFLAGS_TALOSCTL
+ARG GO_LDFLAGS
+RUN --mount=type=cache,target=/.cache,id=talos/.cache go build ${GO_BUILDFLAGS_TALOSCTL} -ldflags "${GO_LDFLAGS}" -o /talosctl
+RUN mkdir -p /pkg/usr/share/bash-completion/completions \
+        /pkg/usr/share/zsh/site-functions \
+        /pkg/usr/share/fish/completions \
+        /pkg/usr/share/doc/talosctl
+RUN /talosctl completion bash > /pkg/usr/share/bash-completion/completions/talosctl && \
+    /talosctl completion zsh > /pkg/usr/share/zsh/site-functions/_talosctl && \
+    /talosctl completion fish > /pkg/usr/share/fish/completions/talosctl.fish
+
+FROM base AS talosctl-package-build
+COPY ./hack/packaging/nfpm.yaml /nfpm.yaml
+COPY ./LICENSE /pkg/usr/share/doc/talosctl/copyright
+RUN --mount=type=cache,target=/.cache,id=talos/.cache go build -o /usr/local/bin/nfpm github.com/goreleaser/nfpm/v2/cmd/nfpm
+
+FROM talosctl-package-build AS talosctl-package-linux-amd64-build
+ARG TAG
+ARG SOURCE_DATE_EPOCH
+COPY --link --from=talosctl-completions-build /pkg/usr/share /pkg/usr/share
+COPY --link --from=talosctl-linux-amd64 /talosctl-linux-amd64 /pkg/usr/bin/talosctl
+RUN chmod +x /pkg/usr/bin/talosctl
+WORKDIR /
+RUN version="$(printf '%s' "${TAG}" | sed -e 's/^v//' -e 's/-/~/g')" && \
+    NFPM_ARCH=amd64 NFPM_VERSION="${version}" /usr/local/bin/nfpm package -f /nfpm.yaml -p deb -t /talosctl-linux-amd64.deb && \
+    NFPM_ARCH=amd64 NFPM_VERSION="${version}" /usr/local/bin/nfpm package -f /nfpm.yaml -p rpm -t /talosctl-linux-amd64.rpm
+RUN touch --date="@${SOURCE_DATE_EPOCH}" /talosctl-linux-amd64.deb /talosctl-linux-amd64.rpm
+
+FROM talosctl-package-build AS talosctl-package-linux-arm64-build
+ARG TAG
+ARG SOURCE_DATE_EPOCH
+COPY --link --from=talosctl-completions-build /pkg/usr/share /pkg/usr/share
+COPY --link --from=talosctl-linux-arm64 /talosctl-linux-arm64 /pkg/usr/bin/talosctl
+RUN chmod +x /pkg/usr/bin/talosctl
+WORKDIR /
+RUN version="$(printf '%s' "${TAG}" | sed -e 's/^v//' -e 's/-/~/g')" && \
+    NFPM_ARCH=arm64 NFPM_VERSION="${version}" /usr/local/bin/nfpm package -f /nfpm.yaml -p deb -t /talosctl-linux-arm64.deb && \
+    NFPM_ARCH=arm64 NFPM_VERSION="${version}" /usr/local/bin/nfpm package -f /nfpm.yaml -p rpm -t /talosctl-linux-arm64.rpm
+RUN touch --date="@${SOURCE_DATE_EPOCH}" /talosctl-linux-arm64.deb /talosctl-linux-arm64.rpm
+
+FROM talosctl-package-build AS talosctl-package-linux-armv7-build
+ARG TAG
+ARG SOURCE_DATE_EPOCH
+COPY --link --from=talosctl-completions-build /pkg/usr/share /pkg/usr/share
+COPY --link --from=talosctl-linux-armv7 /talosctl-linux-armv7 /pkg/usr/bin/talosctl
+RUN chmod +x /pkg/usr/bin/talosctl
+WORKDIR /
+RUN version="$(printf '%s' "${TAG}" | sed -e 's/^v//' -e 's/-/~/g')" && \
+    NFPM_ARCH=arm7 NFPM_VERSION="${version}" /usr/local/bin/nfpm package -f /nfpm.yaml -p deb -t /talosctl-linux-armv7.deb && \
+    NFPM_ARCH=arm7 NFPM_VERSION="${version}" /usr/local/bin/nfpm package -f /nfpm.yaml -p rpm -t /talosctl-linux-armv7.rpm
+RUN touch --date="@${SOURCE_DATE_EPOCH}" /talosctl-linux-armv7.deb /talosctl-linux-armv7.rpm
+
+FROM talosctl-package-build AS talosctl-package-linux-riscv64-build
+ARG TAG
+ARG SOURCE_DATE_EPOCH
+COPY --link --from=talosctl-completions-build /pkg/usr/share /pkg/usr/share
+COPY --link --from=talosctl-linux-riscv64 /talosctl-linux-riscv64 /pkg/usr/bin/talosctl
+RUN chmod +x /pkg/usr/bin/talosctl
+WORKDIR /
+RUN version="$(printf '%s' "${TAG}" | sed -e 's/^v//' -e 's/-/~/g')" && \
+    NFPM_ARCH=riscv64 NFPM_VERSION="${version}" /usr/local/bin/nfpm package -f /nfpm.yaml -p deb -t /talosctl-linux-riscv64.deb && \
+    NFPM_ARCH=riscv64 NFPM_VERSION="${version}" /usr/local/bin/nfpm package -f /nfpm.yaml -p rpm -t /talosctl-linux-riscv64.rpm
+RUN touch --date="@${SOURCE_DATE_EPOCH}" /talosctl-linux-riscv64.deb /talosctl-linux-riscv64.rpm
+
+FROM scratch AS talosctl-packages
+COPY --link --from=talosctl-package-linux-amd64-build /talosctl-linux-amd64.deb /talosctl-linux-amd64.deb
+COPY --link --from=talosctl-package-linux-amd64-build /talosctl-linux-amd64.rpm /talosctl-linux-amd64.rpm
+COPY --link --from=talosctl-package-linux-arm64-build /talosctl-linux-arm64.deb /talosctl-linux-arm64.deb
+COPY --link --from=talosctl-package-linux-arm64-build /talosctl-linux-arm64.rpm /talosctl-linux-arm64.rpm
+COPY --link --from=talosctl-package-linux-armv7-build /talosctl-linux-armv7.deb /talosctl-linux-armv7.deb
+COPY --link --from=talosctl-package-linux-armv7-build /talosctl-linux-armv7.rpm /talosctl-linux-armv7.rpm
+COPY --link --from=talosctl-package-linux-riscv64-build /talosctl-linux-riscv64.deb /talosctl-linux-riscv64.deb
+COPY --link --from=talosctl-package-linux-riscv64-build /talosctl-linux-riscv64.rpm /talosctl-linux-riscv64.rpm
+
 # The kernel target is the linux kernel.
 FROM scratch AS kernel
 ARG TARGETARCH

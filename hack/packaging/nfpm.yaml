@@ -1,0 +1,37 @@
+# nfpm configuration for packaging talosctl as a deb or rpm package.
+#
+# The version, architecture and staging paths are provided via environment
+# variables by the Dockerfile packaging stages (see the talosctl-package-*
+# targets), as nfpm expands ${VAR} references in this file.
+#
+# Build manually with:
+#
+#	NFPM_ARCH=amd64 NFPM_VERSION=1.15.0 \
+#	go run github.com/goreleaser/nfpm/v2/cmd/nfpm package \
+#		-f hack/packaging/nfpm.yaml -p deb -t talosctl-linux-amd64.deb
+
+name: talosctl
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${NFPM_VERSION}
+section: admin
+priority: optional
+maintainer: Sidero Labs <maintainers@talos.dev>
+vendor: Sidero Labs
+homepage: https://talos.dev
+license: MPL-2.0
+description: |
+  A CLI for out-of-band management of Kubernetes nodes created by Talos.
+depends:
+  - ca-certificates
+contents:
+  - src: ./pkg/usr/bin/talosctl
+    dst: /usr/bin/talosctl
+  - src: ./pkg/usr/share/bash-completion/completions/talosctl
+    dst: /usr/share/bash-completion/completions/talosctl
+  - src: ./pkg/usr/share/zsh/site-functions/_talosctl
+    dst: /usr/share/zsh/site-functions/_talosctl
+  - src: ./pkg/usr/share/fish/completions/talosctl.fish
+    dst: /usr/share/fish/completions/talosctl.fish
+  - src: ./pkg/usr/share/doc/talosctl/copyright
+    dst: /usr/share/doc/talosctl/copyright
